@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>ぽてぽて神経衰弱</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; touch-action: manipulation; }
+
+    body {
+      background: linear-gradient(160deg, #1a3a0a 0%, #2d5016 50%, #1a2f0a 100%);
+      height: 100vh;
+      height: 100dvh;
+      font-family: 'Hiragino Maru Gothic Pro', 'BIZ UDPGothic', sans-serif;
+      color: #E8F5E9;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow: hidden;
+      padding-bottom: max(env(safe-area-inset-bottom), 8px);
+    }
+
+    body::before {
+      content: '🌲🌿🌲🍃🌲🌿🌲🍃🌲🌿🌲';
+      position: fixed;
+      bottom: 0; left: 0; width: 100%;
+      font-size: 2rem; letter-spacing: 4px;
+      opacity: 0.18; pointer-events: none;
+      text-align: center; z-index: 0;
+    }
+
+    #title {
+      font-size: 1.5rem; font-weight: bold;
+      color: #A5D6A7;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+      padding: 16px 0 12px;
+      letter-spacing: 2px; text-align: center;
+      position: relative; z-index: 2;
+    }
+
+    /* ===== BOARD ===== */
+    #board {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      padding: 0 12px;
+      width: 100%;
+      max-width: 420px;
+      position: relative; z-index: 2;
+    }
+
+    /* ===== CARD ===== */
+    .card {
+      aspect-ratio: 1;
+      perspective: 600px;
+      cursor: pointer;
+    }
+    .card-inner {
+      width: 100%; height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.35s ease;
+      border-radius: 12px;
+    }
+    .card.flipped .card-inner {
+      transform: rotateY(180deg);
+    }
+    .card-front, .card-back {
+      position: absolute; inset: 0;
+      backface-visibility: hidden;
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+    }
+    /* 裏面（見えている面） */
+    .card-back {
+      background: rgba(0,0,0,0.35);
+      border: 2px solid rgba(165,214,167,0.35);
+    }
+    .card-back img {
+      width: 80%; height: 80%;
+      object-fit: contain;
+      image-rendering: pixelated;
+    }
+    /* 表面（フリップ後に見える面） */
+    .card-front {
+      background: rgba(255,255,220,0.12);
+      border: 2px solid rgba(165,214,167,0.6);
+      transform: rotateY(180deg);
+    }
+    .card-front img {
+      width: 82%; height: 82%;
+      object-fit: contain;
+      image-rendering: pixelated;
+    }
+    .card.matched .card-front {
+      border-color: #66BB6A;
+      box-shadow: 0 0 12px rgba(102,187,106,0.5);
+      background: rgba(102,187,106,0.10);
+    }
+    .card.disabled { pointer-events: none; }
+
+    /* ===== DEVIL POPUP ===== */
+    #devil-popup {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.65);
+      z-index: 200;
+      align-items: center; justify-content: center;
+      flex-direction: column;
+      gap: 16px;
+    }
+    #devil-popup.show { display: flex; }
+
+    #devil-popup img {
+      width: 120px; height: 120px;
+      object-fit: contain;
+      image-rendering: pixelated;
+      animation: devilPop 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
+    }
+    @keyframes devilPop {
+      from { transform: scale(0) rotate(-20deg); }
+      to   { transform: scale(1) rotate(0); }
+    }
+    #devil-speech {
+      background: rgba(30,10,10,0.85);
+      border: 2px solid #e53935;
+      border-radius: 16px;
+      padding: 14px 22px;
+      font-size: 1rem; color: #FFCDD2;
+      text-align: center;
+      animation: speechIn 0.3s 0.2s ease both;
+    }
+    @keyframes speechIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ===== CLEAR OVERLAY ===== */
+    #clear-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.72);
+      z-index: 100;
+      align-items: center; justify-content: center;
+    }
+    #clear-overlay.show { display: flex; }
+
+    #clear-modal {
+      background: linear-gradient(160deg, #1a3a0a, #2d5016);
+      border: 2px solid #66BB6A;
+      border-radius: 24px;
+      padding: 32px 26px;
+      text-align: center;
+      width: min(320px, 88vw);
+      box-shadow: 0 0 40px rgba(102,187,106,0.35);
+      animation: modalIn 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
+    }
+    @keyframes modalIn {
+      from { transform: scale(0.5); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+    #clear-chara {
+      width: 90px; height: 90px;
+      object-fit: contain;
+      image-rendering: pixelated;
+      margin: 0 auto 10px;
+      animation: clearBounce 0.5s cubic-bezier(0.34,1.56,0.64,1) both;
+    }
+    @keyframes clearBounce {
+      from { transform: scale(0) rotate(-15deg); }
+      to   { transform: scale(1) rotate(0); }
+    }
+    #clear-title { font-size: 1.5rem; color: #A5D6A7; font-weight: bold; margin-bottom: 20px; }
+
+    .modal-btn {
+      display: block; width: 100%;
+      border-radius: 12px;
+      color: #E8F5E9; font-size: 0.95rem;
+      padding: 12px; cursor: pointer;
+      font-family: inherit; margin-top: 10px;
+      background: #2E7D32;
+      border: 1px solid #66BB6A;
+      font-weight: bold;
+    }
+    .modal-btn:hover { background: #388E3C; }
+
+    /* ===== LEAF ANIMATION ===== */
+    .leaf-anim {
+      position: fixed;
+      pointer-events: none;
+      z-index: 99;
+      font-size: 1.4rem;
+      animation: leafFall linear forwards;
+    }
+    @keyframes leafFall {
+      0%   { opacity: 1;   transform: translateY(-30px) rotate(0deg) translateX(0); }
+      100% { opacity: 0;   transform: translateY(105vh) rotate(540deg) translateX(30px); }
+    }
+  </style>
+</head>
+<body>
+
+<div id="title">ぽてぽて神経衰弱</div>
+
+<div id="board"></div>
+
+<!-- ===== DEVIL POPUP ===== -->
+<div id="devil-popup">
+  <img id="devil-img" src="images/chara_devil.png" alt="デビルぽてぽて">
+  <div id="devil-speech">えへへ、イタズラしちゃうよ〜</div>
+</div>
+
+<!-- ===== CLEAR OVERLAY ===== -->
+<div id="clear-overlay">
+  <div id="clear-modal">
+    <img id="clear-chara" src="images/chara_happy.png" alt="ぽてぽて">
+    <div id="clear-title">全部そろったよ！🎉</div>
+    <button class="modal-btn" onclick="startGame()">もう一度あそぶ</button>
+  </div>
+</div>
+
+<script>
+const PAIR_COUNT = 8;
+const LEAF_SET = ['🍃','🌿','🍀','🌱','🍂'];
+// イタズラ発動タイミング：中盤（4か5ペア目）をランダムに決める
+let devilTriggerAt = 0;
+let devilFired = false;
+
+const ALL_STAMPS = [
+  'stamp_1.png','stamp_2.png','stamp_3.png','stamp_4.png',
+  'stamp_5.png','stamp_6.png','stamp_7.png','stamp_8.png',
+  'stamp_11.png','stamp_13.png','stamp_14.png','stamp_15.png',
+].map(f => `images/${f}`);
+
+function pickRandomStamps() {
+  const shuffled = shuffle(ALL_STAMPS);
+  return shuffled.slice(0, PAIR_COUNT);
+}
+
+let STAMP_IMAGES = [];
+
+let cards = [];
+let flipped = [];
+let matched = 0;
+let locked = false;
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function startGame() {
+  document.getElementById('clear-overlay').classList.remove('show');
+  flipped = [];
+  matched = 0;
+  locked = false;
+  devilFired = false;
+  // 4ペア目か5ペア目でランダムに発動
+  devilTriggerAt = Math.random() < 0.5 ? 4 : 5;
+
+  // 毎回ランダムに8枚選んでペアを作る
+  STAMP_IMAGES = pickRandomStamps();
+  const pairs = [...STAMP_IMAGES, ...STAMP_IMAGES];
+  cards = shuffle(pairs);
+
+  renderBoard();
+}
+
+function renderBoard() {
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+
+  cards.forEach((imgSrc, idx) => {
+    const card = document.createElement('div');
+    card.className = 'card disabled';
+    card.dataset.idx = idx;
+    card.dataset.img = imgSrc;
+    card.innerHTML = `
+      <div class="card-inner">
+        <div class="card-front">
+          <img src="${imgSrc}" alt="card">
+        </div>
+        <div class="card-back">
+          <img src="images/card_back.png" alt="裏面">
+        </div>
+      </div>
+    `;
+    card.addEventListener('click', () => onCardClick(card));
+    board.appendChild(card);
+  });
+
+  // カード配置アニメーション後に操作を有効化
+  setTimeout(() => {
+    document.querySelectorAll('.card').forEach(c => c.classList.remove('disabled'));
+  }, 300);
+}
+
+function onCardClick(card) {
+  if (locked) return;
+  if (card.classList.contains('flipped')) return;
+  if (card.classList.contains('matched')) return;
+
+  card.classList.add('flipped');
+  flipped.push(card);
+
+  if (flipped.length === 1) return;
+
+  // 2枚目をめくった
+  locked = true;
+  checkMatch();
+}
+
+function checkMatch() {
+  const [first, second] = flipped;
+  if (first.dataset.img === second.dataset.img) {
+    // 一致
+    setTimeout(() => {
+      first.classList.add('matched', 'disabled');
+      second.classList.add('matched', 'disabled');
+      flipped = [];
+      locked = false;
+      matched += 2;
+
+      const matchedPairs = matched / 2;
+
+      // イタズラ発動チェック
+      if (!devilFired && matchedPairs === devilTriggerAt) {
+        devilFired = true;
+        setTimeout(() => triggerDevil(), 400);
+        return;
+      }
+
+      if (matched === cards.length) {
+        setTimeout(() => showClear(), 500);
+      }
+    }, 400);
+  } else {
+    // 不一致
+    setTimeout(() => {
+      first.classList.remove('flipped');
+      second.classList.remove('flipped');
+      flipped = [];
+      locked = false;
+    }, 900);
+  }
+}
+
+function triggerDevil() {
+  showDevil(() => {
+    // 揃っているペアを取得
+    const matchedCards = [...document.querySelectorAll('.card.matched')];
+    // ペアごとにグループ化
+    const pairMap = {};
+    matchedCards.forEach(card => {
+      const img = card.dataset.img;
+      if (!pairMap[img]) pairMap[img] = [];
+      pairMap[img].push(card);
+    });
+    const pairKeys = shuffle(Object.keys(pairMap));
+    const targetPairs = pairKeys.slice(0, 2);
+
+    // 2ペアを裏返しに戻す
+    targetPairs.forEach(img => {
+      pairMap[img].forEach(card => {
+        card.classList.remove('matched', 'disabled', 'flipped');
+      });
+    });
+    matched -= targetPairs.length * 2;
+
+    // 盤面全体をシャッフル（位置を入れ替える）
+    const board = document.getElementById('board');
+    const allCards = [...board.children];
+    const shuffledCards = shuffle(allCards);
+    shuffledCards.forEach(card => board.appendChild(card));
+
+    locked = false;
+  });
+}
+
+function showDevil(callback) {
+  const popup = document.getElementById('devil-popup');
+  popup.classList.add('show');
+  setTimeout(() => {
+    popup.classList.remove('show');
+    callback();
+  }, 2000);
+}
+
+function showClear() {
+  spawnLeaves();
+  document.getElementById('clear-overlay').classList.add('show');
+}
+
+function spawnLeaves() {
+  for (let i = 0; i < 22; i++) {
+    setTimeout(() => {
+      const el = document.createElement('div');
+      el.className = 'leaf-anim';
+      el.textContent = LEAF_SET[Math.floor(Math.random() * LEAF_SET.length)];
+      el.style.left = (Math.random() * 100) + 'vw';
+      el.style.top = '-30px';
+      el.style.animationDuration = (1.4 + Math.random()) + 's';
+      document.body.appendChild(el);
+      el.addEventListener('animationend', () => el.remove());
+    }, i * 55);
+  }
+}
+
+// ===== START =====
+startGame();
+</script>
+</body>
+</html>
